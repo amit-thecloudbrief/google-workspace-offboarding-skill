@@ -1,0 +1,3 @@
+leaver_email,manager_email,leave_date,policy_tier,stage,approved_by,approved_at,day0_completed_at,transfer_id,notes
+alex.leaver@example.com,pat.manager@example.com,2026-12-31,minimal_no_dwd,PENDING_APPROVAL,,,,,Synthetic voluntary leaver example
+sam.contractor@example.com,pat.manager@example.com,2026-12-31,urgent_involuntary,PENDING_APPROVAL,,,,,Synthetic urgent offboard example

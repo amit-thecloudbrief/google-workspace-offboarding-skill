@@ -1,0 +1,100 @@
+# Google Workspace Offboarding Policy Configuration
+# Copy to offboarding-policy.yaml and adjust for your organization.
+# Never commit credentials, tokens, or real employee PII to version control.
+
+version: 1
+org:
+  domain: "example.com"
+  # Fallback recipient if a leaver has no manager listed in the queue
+  default_archive_owner: "it-archive@example.com"
+  # Organizational Unit for suspended leavers
+  suspended_ou: "/Offboarding/Suspended"
+
+# Preset used as starting baseline:
+# minimal_no_dwd | standard_voluntary | urgent_involuntary | custom
+preset: "minimal_no_dwd"
+
+# Where the scheduled agent finds leavers to process
+trigger:
+  mode: "google_sheet"              # google_sheet | leavers_ou | manual
+  sheet_id: "REPLACE_WITH_GOOGLE_SHEET_ID"
+  queue_tab: "Offboarding Queue"
+  audit_tab: "Audit Log"
+  leavers_ou: "/Offboarding/Pending" # Used only when mode == leavers_ou
+
+# Human-in-the-loop safety and approval controls
+safety:
+  dry_run: true                     # Set to false only after smoke-testing on a synthetic account
+  approval_mode: "strict"           # strict | two_stage
+  block_super_admins: true          # Always halt if target user is a Super Admin
+  check_vault_holds: true           # Check Google Vault holds before touching licenses or deleting
+  require_explicit_approval_for:
+    - "mobile_wipe"
+    - "license_remove"
+    - "user_delete"
+
+# Multi-stage timing delays (in days after Day 0 completion)
+retention:
+  license_reclaim_days: 30          # Days to keep suspended before AU swap / license reclaim
+  use_archived_user_license: true   # Preferred when Google Vault / retention applies
+  archived_user_sku: "1010340002"   # Example: Google Workspace Enterprise Plus Archived User (verify SKU for your edition)
+  delete_enabled: false             # Keep false unless your compliance policy requires deletion
+  delete_after_days: 90             # Always requires fresh human approval even when delete_enabled is true
+
+# ---------------------------------------------------------------------------
+# Phase 1: Immediate Containment & Session Kill (Tier A: Admin OAuth, no DWD)
+# ---------------------------------------------------------------------------
+phase_1_containment:
+  sign_out_sessions: true           # Directory users.signOut
+  reset_password_random: true       # Directory users.patch (high-entropy random password)
+  revoke_oauth_tokens: true         # Directory tokens.delete
+  revoke_app_passwords: true        # Directory asps.delete
+  clear_recovery_info: true         # Remove recovery email and recovery phone
+  strip_delegated_admin_roles: true # Remove custom/delegated admin roles
+  turn_off_2sv: false               # Enable only if your recovery workflow requires it
+
+# ---------------------------------------------------------------------------
+# Phase 2: Mailbox Handover (Tier B: Requires Domain-Wide Delegation)
+# Runs BEFORE account suspension when enabled.
+# ---------------------------------------------------------------------------
+phase_2_mailbox_handover:
+  set_gmail_ooo: false              # Requires DWD scope: gmail.settings.basic
+  ooo_subject: "Out of office"
+  ooo_body_template: "This person is no longer with the company. Please contact {{manager_email}} for assistance."
+  add_manager_gmail_delegate: false # Requires DWD scope: gmail.settings.sharing
+  remove_existing_delegates: false  # Requires DWD scope: gmail.settings.sharing
+  set_email_forwarding: false       # Requires DWD scope: gmail.settings.sharing
+
+# ---------------------------------------------------------------------------
+# Phase 3: Data Ownership & Access Cleanup
+# ---------------------------------------------------------------------------
+phase_3_data_and_access:
+  transfer_drive_docs: true         # Data Transfer API (appId: 55656082996, SHARED + PRIVATE)
+  transfer_calendar: true           # Data Transfer API (appId: 435070579839, RELEASE_RESOURCES=TRUE)
+  audit_external_drive_links: false # Tier B (Requires DWD scope: drive)
+  remove_from_all_groups: true      # Directory groups.list + members.delete
+  flag_sole_owner_groups: true      # Alert IT if leaver is the only owner of a Google Group
+  hide_from_gal: true               # includeInGlobalAddressList: false
+
+# ---------------------------------------------------------------------------
+# Phase 4: Device & Endpoint Cleanup (Tier A: Admin OAuth)
+# ---------------------------------------------------------------------------
+phase_4_devices:
+  mobile_wipe_mode: "none"          # none | account_wipe (BYOD) | admin_remote_wipe (corporate)
+  flag_chromeos_devices: true       # List assigned ChromeOS devices in audit report for IT pickup
+
+# ---------------------------------------------------------------------------
+# Phase 5: Lifecycle, Archiving & License Reclamation (Tier A: Admin OAuth)
+# ---------------------------------------------------------------------------
+phase_5_lifecycle:
+  move_to_suspended_ou: true
+  suspend_account: true
+  reclaim_or_swap_license: true     # Runs after retention.license_reclaim_days + Data Transfer check
+
+# ---------------------------------------------------------------------------
+# Phase 6: Notifications & Audit Trail (Workspace User MCP)
+# ---------------------------------------------------------------------------
+notifications:
+  it_email: "it-ops@example.com"
+  notify_manager_on_handover: true
+  chat_webhook_or_space: ""         # Optional Google Chat space ID for approval alerts

@@ -1,0 +1,2 @@
+timestamp_utc,run_id,leaver_email,stage,action,status,details,actor
+2026-12-29T09:00:00Z,run-example-001,alex.leaver@example.com,PREFLIGHT,preflight_check,OK,"Active user, 4 groups, 1 mobile device, 0 Vault holds, manager verified",scheduled-agent
